@@ -8,9 +8,6 @@ import re
 import io
 import time
 import numpy
-
-from google import genai
-from google.genai import types
 import streamlit as st
 
 from PIL import Image
@@ -27,9 +24,6 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.documents import Document as LangchainDocument
-
-# YouTube
-from urllib.parse import urlparse, parse_qs
 
 #====================STEP 2 API KEYS======================
 st.set_page_config(page_title = "GEN-AI INTELLIGENT LEARNING🎓",
@@ -60,72 +54,7 @@ def load_pdf(pdf_path):
     loader = PyPDFLoader(pdf_path)
     documents = loader.load()
     return documents
-
-# YOUTUBE VIDEO FUNCTIONS 
-
-def extract_video_id(url):
-
-    parsed_url = urlparse(url.strip())
-
-    if parsed_url.hostname in ["youtu.be", "www.youtu.be"]:
-        return parsed_url.path.lstrip("/").split("/")[0]
-
-    if parsed_url.hostname in [
-        "youtube.com",
-        "www.youtube.com",
-        "m.youtube.com"
-    ]:
-
-        if parsed_url.path == "/watch":
-            return parse_qs(parsed_url.query).get("v", [None])[0]
-
-        if parsed_url.path.startswith(("/embed/", "/shorts/", "/live/")):
-            return parsed_url.path.split("/")[2]
-
-    return None
-
-
-
-
-def load_youtube_content(url):
-
-    video_id = extract_video_id(url)
-
-    if not video_id:
-        raise ValueError("Invalid YouTube URL.")
-
-    client = genai.Client(api_key=GOOGLE_API_KEY)
-
-    response = client.interactions.create(
-        model="gemini-3.8-flash",
-        input=[
-            {
-                "type": "text",
-                "text": "Summarize this video in 5 bullet points."
-            },
-            {
-                "type": "video",
-                "uri": url
-            }
-        ]
-    )
-
-    video_text = response.output_text
-
-    if not video_text:
-        raise ValueError("Gemini returned no video summary.")
-
-    document = LangchainDocument(
-        page_content=video_text,
-        metadata={
-            "source": url,
-            "type": "YouTube Video",
-            "video_id": video_id
-        }
-    )
-
-    return [document]
-
+  
 # =================== STEP 4 : CREATE TEXT CHUNKS ===================
 
 def split_documents(documents):
@@ -404,32 +333,13 @@ st.divider()
 st.sidebar.title("📚 StudyGen AI")
 st.sidebar.markdown("### Choose your study material")
 
+# LEARNING SOURCE 
 
-source_type = st.sidebar.radio(
-    "Select Learning Source",
-    ["📄 PDF Documents", "▶️ YouTube Video"]
+uploaded_files = st.sidebar.file_uploader(
+    "Upload Study Material (PDF)",
+    type=["pdf"],
+    accept_multiple_files=True
 )
-
-uploaded_files = None
-youtube_url = None
-
-if source_type == "📄 PDF Documents":
-    uploaded_files = st.sidebar.file_uploader(
-        "Choose PDF Files",
-        type=["pdf"],
-        accept_multiple_files=True
-    )
-
-else:
-    youtube_url = st.sidebar.text_input(
-        "Paste YouTube Video URL"
-    )
-
-    st.sidebar.info(
-        "YouTube integration is experimental and "
-        "currently under development."
-    )
-
 
 k_value = st.sidebar.slider(
     "Retriever Top-K",
@@ -524,38 +434,7 @@ if uploaded_files:
         )
     except Exception as e:
         st.exception(e)
-
-# ================= PROCESS YOUTUBE VIDEO =================
-
-if youtube_url:
-
-    try:
-        with st.spinner("Processing YouTube video..."):
-
-            documents = load_youtube_content(youtube_url)
-
-            chunks = split_documents(documents)
-
-            embeddings = create_embeddings()
-
-            vectorstore = create_vectorstore(
-                chunks,
-                embeddings
-            )
-
-            retriever = create_retriever(
-                vectorstore,
-                k_value
-            )
-
-            rag_chain = create_rag_chain(retriever)
-
-        st.success("YouTube video processed successfully ✅")
-
-    except Exception as e:
-        st.error("Could not process this YouTube video.")
-        st.exception(e)
-        
+      
 # ================= STEP 17 : SELECT FEATURE ==================
 st.divider()
 if "chat_history" not in st.session_state:
@@ -566,11 +445,7 @@ if rag_chain:
 
     col1.metric("AI Model", "Gemini")
     col2.metric("Retriever", f"Top {k_value}")
-
-    if source_type == "📄 PDF Documents":
-        col3.metric("Source", "PDF Loaded")
-    else:
-        col3.metric("Source", "YouTube Loaded")
+    col3.metric("Source", "PDF Loaded")
 
     # Display five learning features
     tab1, tab2, tab3, tab4, tab5 = st.tabs(
