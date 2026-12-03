@@ -337,8 +337,7 @@ st.sidebar.markdown("### Choose your study material")
 
 uploaded_files = st.sidebar.file_uploader(
     "Upload Study Material (PDF)",
-    type=["pdf"],
-    accept_multiple_files=True
+    type=["pdf"]
 )
 
 k_value = st.sidebar.slider(
@@ -392,46 +391,40 @@ def build_rag(pdf_path, k_value):
     return create_rag_chain(retriever)
 rag_chain = None
 
-if uploaded_files:
+if uploaded_file:
 
     save_dir = "uploaded_files"
     os.makedirs(save_dir, exist_ok=True)
 
     try:
-        with st.spinner("Processing PDF files..."):
+        with st.spinner("Processing PDF file..."):
 
-            all_documents = []
-            for uploaded_file in uploaded_files:
+            pdf_path = os.path.join(
+                save_dir,
+                uploaded_file.name
+            )
+            with open(pdf_path, "wb") as f:
+                f.write(uploaded_file.getbuffer())
 
-                pdf_path = os.path.join(
-                    save_dir,
-                    uploaded_file.name
-                )
-                with open(pdf_path, "wb") as f:
-                    f.write(uploaded_file.getbuffer())
-                documents = load_pdf(pdf_path)
+            documents = load_pdf(pdf_path)
 
-                # Add filename to metadata
-                for doc in documents:
-                    doc.metadata["source"] = uploaded_file.name
+            chunks = split_documents(documents)
 
-                all_documents.extend(documents)
-
-            chunks = split_documents(all_documents)
             embeddings = create_embeddings()
 
             vectorstore = create_vectorstore(
                 chunks,
                 embeddings
             )
+
             retriever = create_retriever(
                 vectorstore,
                 k_value
             )
             rag_chain = create_rag_chain(retriever)
-        st.success(
-            f"{len(uploaded_files)} PDF(s) processed successfully ✅"
-        )
+
+        st.success("PDF processed successfully! ✅")
+
     except Exception as e:
         st.exception(e)
       
