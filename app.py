@@ -351,6 +351,7 @@ st.sidebar.divider()
 
 st.sidebar.markdown("## ℹ️ About")
 
+
 st.sidebar.info("""
 📚 **StudyGen AI**
 
@@ -359,6 +360,8 @@ An AI-powered Intelligent Learning Assistant that transforms PDF study material 
 • 📄 Smart Notes
 
 • 📝 AI Quizzes
+
+• 🧠 Flashcards
 
 • 💬 Doubt Resolution
 
