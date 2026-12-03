@@ -335,7 +335,7 @@ st.sidebar.markdown("### Choose your study material")
 
 # LEARNING SOURCE 
 
-uploaded_files = st.sidebar.file_uploader(
+uploaded_file = st.sidebar.file_uploader(
     "Upload Study Material (PDF)",
     type=["pdf"]
 )
@@ -406,24 +406,17 @@ if uploaded_file:
                 save_dir,
                 uploaded_file.name
             )
+
             with open(pdf_path, "wb") as f:
                 f.write(uploaded_file.getbuffer())
 
             documents = load_pdf(pdf_path)
-
             chunks = split_documents(documents)
 
             embeddings = create_embeddings()
+            vectorstore = create_vectorstore(chunks, embeddings)
+            retriever = create_retriever(vectorstore, k_value)
 
-            vectorstore = create_vectorstore(
-                chunks,
-                embeddings
-            )
-
-            retriever = create_retriever(
-                vectorstore,
-                k_value
-            )
             rag_chain = create_rag_chain(retriever)
 
         st.success("PDF processed successfully! ✅")
